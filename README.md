@@ -2,8 +2,7 @@
 
 A personal productivity dashboard to track sleep, study, coding, gym, habits, mood, money, water, screen time, gratitude, reading, and hobbies — all in one place.
 
-**Live Demo:** _[Add your Vercel URL here after deployment]_
-
+**Live Demo:** https://persnal-dashboard.vercel.app/
 ---
 
 ## ✨ Features
