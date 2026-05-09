@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, Ref } from 'react';
+import { useState, Ref } from 'react';
 import { BookOpen, Trash2, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { useGamification } from '@/contexts/GamificationContext';
 import { getTodayKey } from '@/utils/dateUtils';
+import { useUserStore } from '@/hooks/useUserStore';
 import CardControls from './CardControls';
 
 type Book = {
@@ -23,27 +24,12 @@ interface Props {
     ref?: Ref<HTMLDivElement>;
 }
 
-const STORAGE_KEY = 'reading_books';
-
-function loadBooks(): Book[] {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
-    } catch {
-        return [];
-    }
-}
-
-function saveBooks(books: Book[]) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
-}
-
 export default function ReadingCard({
     collapsed = false, pinned = false,
     onToggleCollapse, onTogglePin,
     ref,
 }: Props) {
-    const [books, setBooks] = useState<Book[]>([]);
+    const [books, setBooks] = useUserStore<Book[]>('reading_books', []);
     const [titleInput, setTitleInput] = useState('');
     const [pagesInput, setPagesInput] = useState('');
     const [showAddForm, setShowAddForm] = useState(false);
@@ -52,13 +38,8 @@ export default function ReadingCard({
     const isCollapsed = collapsed && !pinned;
     const { awardXP } = useGamification();
 
-    useEffect(() => {
-        setBooks(loadBooks());
-    }, []);
-
     function persist(updated: Book[]) {
         setBooks(updated);
-        saveBooks(updated);
     }
 
     function addBook() {

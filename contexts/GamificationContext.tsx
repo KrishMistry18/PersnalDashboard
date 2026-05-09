@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { createContext, useContext, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useCallback, useRef, ReactNode } from 'react';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useToast } from './ToastContext';
 import {
@@ -14,9 +14,10 @@ import { getTodayKey, getISOWeekKey, getWeekDayKeys } from '@/utils/dateUtils';
 interface GamCtx {
     state: GamificationState;
     awardXP: (action: XPAction, date: string, amount?: number, habitKey?: string) => void;
-    checkAndAwardCombo: (date: string) => void;
+    checkAndAwardCombo: (date: string, allData?: Record<string, import('@/utils/types').DayData>) => void;
     setBadgesOpen: (open: boolean) => void;
     badgesOpen: boolean;
+    setAllData: (data: Record<string, import('@/utils/types').DayData>) => void;
 }
 
 const GamificationContext = createContext<GamCtx>({
@@ -25,6 +26,7 @@ const GamificationContext = createContext<GamCtx>({
     checkAndAwardCombo: () => {},
     setBadgesOpen: () => {},
     badgesOpen: false,
+    setAllData: () => {},
 });
 
 export function useGamification() { return useContext(GamificationContext); }
@@ -60,6 +62,12 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
     const { showToast } = useToast();
     const [state, setState] = useLocalStorage<GamificationState>('gamification_state', DEFAULT_GAMIFICATION_STATE);
     const [badgesOpen, setBadgesOpen] = useLocalStorage<boolean>('badges_modal_open', false);
+    // Store allData from Supabase so challenges can read it
+    const allDataRef = useRef<Record<string, import('@/utils/types').DayData>>({});
+
+    function setAllData(data: Record<string, import('@/utils/types').DayData>) {
+        allDataRef.current = data;
+    }
 
     const checkBadges = useCallback((currentState: GamificationState): GamificationState => {
         let updated = { ...currentState, badges: { ...currentState.badges } };
@@ -76,7 +84,10 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
 
     const checkChallengeProgress = useCallback((currentState: GamificationState): GamificationState => {
         if (!currentState.weeklyChallenges.length) return currentState;
-        const allData = safeGet<Record<string, import('@/utils/types').DayData>>('life-dashboard-v1', {});
+        // Use Supabase data if available, fall back to localStorage
+        const allData = Object.keys(allDataRef.current).length > 0
+            ? allDataRef.current
+            : safeGet<Record<string, import('@/utils/types').DayData>>('life-dashboard-v1', {});
         const weekKeys = getWeekDayKeys(currentState.weekKey);
         let updated = { ...currentState, weeklyChallenges: currentState.weeklyChallenges.map(c => ({ ...c })) };
         let xpToAdd = 0;
@@ -129,7 +140,10 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
         if (date !== getTodayKey()) return;
         setState(prev => {
             if (prev.comboAwardedDates.includes(date)) return prev;
-            const allData = safeGet<Record<string, import('@/utils/types').DayData>>('life-dashboard-v1', {});
+            // Use Supabase data if available
+            const allData = Object.keys(allDataRef.current).length > 0
+                ? allDataRef.current
+                : safeGet<Record<string, import('@/utils/types').DayData>>('life-dashboard-v1', {});
             const day = allData[date];
             if (!day) return prev;
             const sleepOk = (day.sleep || 0) > 0;
@@ -166,7 +180,7 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
     }
 
     return (
-        <GamificationContext.Provider value={{ state, awardXP, checkAndAwardCombo, setBadgesOpen: (v) => setBadgesOpen(v), badgesOpen }}>
+        <GamificationContext.Provider value={{ state, awardXP, checkAndAwardCombo, setBadgesOpen: (v) => setBadgesOpen(v), badgesOpen, setAllData }}>
             {children}
         </GamificationContext.Provider>
     );

@@ -26,8 +26,16 @@ export default function AuthPage() {
         setLoading(true);
         if (mode === 'signup') {
             const { error } = await signUp(email, password, name.trim());
-            if (error) setError(error);
-            else setSuccess('Account created! Check your email to confirm, then sign in.');
+            if (error) {
+                if (error.includes('rate limit')) {
+                    setError('Too many signup attempts. Please wait a few minutes and try again.');
+                } else {
+                    setError(error);
+                }
+            } else {
+                // Email confirmation disabled — user is signed in immediately
+                setSuccess('Account created! You are now signed in.');
+            }
         } else {
             const { error } = await signIn(email, password);
             if (error) setError(error);

@@ -14,7 +14,12 @@ export interface DayData {
     followers: number;
     ytSubscribers: number;
     notes: string;
-    _date?: string; // injected by page.tsx so score can read localStorage keys
+    // New modules — stored in same Supabase day row
+    waterGlasses?: number;
+    screenTimeHours?: number;
+    gratitudeText?: string;
+    gratitudePromptIndex?: number;
+    _date?: string; // injected client-side for score calculation
 }
 
 export const DEFAULT_HABITS = ['Study', 'Workout', 'No Scrolling', 'Coding', 'Read', 'Meditate'];
@@ -30,83 +35,54 @@ export const MOODS = [
 
 export function emptyDay(): DayData {
     return {
-        sleep: 0,
-        study: 0,
-        coding: 0,
-        codingSeconds: 0,
-        workout: false,
-        workoutNotes: '',
-        habits: {},
-        mood: '',
-        moneyEarned: 0,
-        moneySpent: 0,
-        igViews: 0,
-        ytViews: 0,
-        followers: 0,
-        ytSubscribers: 0,
+        sleep: 0, study: 0, coding: 0, codingSeconds: 0,
+        workout: false, workoutNotes: '',
+        habits: {}, mood: '',
+        moneyEarned: 0, moneySpent: 0,
+        igViews: 0, ytViews: 0, followers: 0, ytSubscribers: 0,
         notes: '',
+        waterGlasses: 0, screenTimeHours: 0,
+        gratitudeText: '', gratitudePromptIndex: 0,
     };
 }
 
 export function calcProductivityScore(data: DayData): number {
     let score = 0;
 
-    // ── Core metrics (80 pts) ──────────────────────────────────
-    // Sleep quality (target: 7-9h) — 15 pts
+    // Sleep (15 pts)
     const sleep = data?.sleep || 0;
     if (sleep >= 7 && sleep <= 9) score += 15;
     else if (sleep >= 6) score += 8;
 
-    // Study (target: 4h) — 15 pts
+    // Study (15 pts)
     score += Math.min(15, ((data?.study || 0) / 4) * 15);
 
-    // Coding (target: 3h) — 15 pts
+    // Coding (15 pts)
     score += Math.min(15, ((data?.coding || 0) / 3) * 15);
 
-    // Workout — 15 pts
+    // Workout (15 pts)
     if (data?.workout) score += 15;
 
-    // Habits (max 20 pts)
-    const totalHabits = DEFAULT_HABITS.length;
+    // Habits (20 pts)
     const habits = data?.habits || {};
     const doneHabits = DEFAULT_HABITS.filter(h => habits[h]).length;
-    score += Math.round((doneHabits / totalHabits) * 20);
+    score += Math.round((doneHabits / DEFAULT_HABITS.length) * 20);
 
-    // ── New modules (20 pts) ───────────────────────────────────
-    // Water: 8+ glasses = 5 pts, 4+ = 2 pts
-    const waterKey = `water_${data?._date || ''}`;
-    if (typeof window !== 'undefined') {
-        try {
-            const waterRaw = localStorage.getItem(waterKey);
-            const glasses = waterRaw ? (JSON.parse(waterRaw)?.glasses || 0) : 0;
-            if (glasses >= 8) score += 5;
-            else if (glasses >= 4) score += 2;
-        } catch { /* ignore */ }
+    // Water (5 pts)
+    const glasses = data?.waterGlasses || 0;
+    if (glasses >= 8) score += 5;
+    else if (glasses >= 4) score += 2;
 
-        // Screen time: <4h = 5 pts, 4-6h = 2 pts, >6h = 0
-        try {
-            const stKey = `screentime_${data?._date || ''}`;
-            const stRaw = localStorage.getItem(stKey);
-            const hours = stRaw ? (JSON.parse(stRaw)?.hours || 0) : 0;
-            if (hours > 0 && hours < 4) score += 5;
-            else if (hours >= 4 && hours <= 6) score += 2;
-        } catch { /* ignore */ }
+    // Screen time (5 pts) — reward low usage
+    const screenH = data?.screenTimeHours || 0;
+    if (screenH > 0 && screenH < 4) score += 5;
+    else if (screenH >= 4 && screenH <= 6) score += 2;
 
-        // Gratitude: wrote today = 5 pts
-        try {
-            const gKey = `gratitude_${data?._date || ''}`;
-            const gRaw = localStorage.getItem(gKey);
-            const gText = gRaw ? (JSON.parse(gRaw)?.text || '') : '';
-            if (gText.trim().length > 10) score += 5;
-        } catch { /* ignore */ }
+    // Gratitude (5 pts)
+    if ((data?.gratitudeText || '').trim().length > 10) score += 5;
 
-        // Hobbies: logged today = 5 pts
-        try {
-            const hRaw = localStorage.getItem('hobbies_entries');
-            const entries: { date: string }[] = hRaw ? JSON.parse(hRaw) : [];
-            if (entries.some(e => e.date === data?._date)) score += 5;
-        } catch { /* ignore */ }
-    }
+    // Mood logged (5 pts)
+    if (data?.mood) score += 5;
 
     return Math.min(100, Math.round(score));
 }

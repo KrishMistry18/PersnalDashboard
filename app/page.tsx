@@ -65,8 +65,15 @@ export default function DashboardPage() {
     ];
 
     const { getState, toggleCollapse, togglePin } = useCardUIState();
-    const { badgesOpen, setBadgesOpen } = useGamification();
+    const { badgesOpen, setBadgesOpen, setAllData: setGamAllData } = useGamification();
     useAccentColor();
+
+    // Keep gamification context in sync with Supabase data
+    useEffect(() => {
+        if (dataLoaded && Object.keys(allData).length > 0) {
+            setGamAllData(allData);
+        }
+    }, [allData, dataLoaded, setGamAllData]);
 
     const sleepRef = useRef<HTMLDivElement>(null);
     const studyRef = useRef<HTMLDivElement>(null);
@@ -149,9 +156,9 @@ export default function DashboardPage() {
                 case 'mood':    return asOverlay ? <MoodCard today={todayData} weekData={weekData} onUpdate={handleUpdateDay} {...cp} /> : <MoodCard ref={moodRef} today={todayData} weekData={weekData} onUpdate={handleUpdateDay} {...cp} />;
                 case 'money':   return <MoneyCard today={todayData} weekData={weekData} onUpdate={handleUpdateDay} {...cp} />;
                 case 'notes':   return <NotesCard today={todayData} onUpdate={handleUpdateDay} {...cp} />;
-                case 'water':   return <WaterCard date={viewingDate} {...cp} />;
-                case 'screentime': return <ScreenTimeCard date={viewingDate} {...cp} />;
-                case 'gratitude':  return <GratitudeCard {...cp} />;
+                case 'water':   return <WaterCard today={todayData} weekData={weekData} onUpdate={handleUpdateDay} {...cp} />;
+                case 'screentime': return <ScreenTimeCard today={todayData} weekData={weekData} onUpdate={handleUpdateDay} {...cp} />;
+                case 'gratitude':  return <GratitudeCard today={todayData} onUpdate={handleUpdateDay} {...cp} />;
                 case 'reading':    return <ReadingCard {...cp} />;
                 case 'hobbies':    return <HobbiesCard {...cp} />;
                 case 'challenges': return <WeeklyChallengesCard {...cp} />;

@@ -3,15 +3,13 @@
 import { useState, useEffect, useRef, Ref } from 'react';
 import { Heart, Shuffle } from 'lucide-react';
 import { getTodayKey } from '@/utils/dateUtils';
+import { DayData } from '@/utils/types';
 import { useGamification } from '@/contexts/GamificationContext';
 import CardControls from './CardControls';
 
-interface GratitudeData {
-    text: string;
-    promptIndex: number;
-}
-
 interface Props {
+    today: DayData;
+    onUpdate: (partial: Partial<DayData>) => void;
     collapsed?: boolean;
     pinned?: boolean;
     onToggleCollapse?: () => void;
@@ -55,58 +53,40 @@ const PROMPTS = [
 function getDayOfYear(): number {
     const now = new Date();
     const start = new Date(now.getFullYear(), 0, 0);
-    const diff = now.getTime() - start.getTime();
-    return Math.floor(diff / (1000 * 60 * 60 * 24));
+    return Math.floor((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export default function GratitudeCard({
+    today, onUpdate,
     collapsed = false, pinned = false,
     onToggleCollapse, onTogglePin,
     ref,
 }: Props) {
-    const todayKey = getTodayKey();
-    const [text, setText] = useState('');
-    const [promptIndex, setPromptIndex] = useState(() => getDayOfYear() % PROMPTS.length);
+    const [text, setText] = useState(today.gratitudeText || '');
+    const [promptIndex, setPromptIndex] = useState(today.gratitudePromptIndex ?? getDayOfYear() % PROMPTS.length);
     const [savedState, setSavedState] = useState<'idle' | 'saved'>('idle');
     const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
     const isCollapsed = collapsed && !pinned;
     const { awardXP } = useGamification();
 
-    // Load today's data on mount / date change
+    // Sync when today's data changes (e.g. date navigation)
     useEffect(() => {
-        try {
-            const raw = localStorage.getItem(`gratitude_${todayKey}`);
-            if (raw) {
-                const parsed: GratitudeData = JSON.parse(raw);
-                setText(parsed.text ?? '');
-                setPromptIndex(parsed.promptIndex ?? getDayOfYear() % PROMPTS.length);
-            } else {
-                setText('');
-                setPromptIndex(getDayOfYear() % PROMPTS.length);
-            }
-        } catch {
-            setText('');
-        }
+        setText(today.gratitudeText || '');
+        setPromptIndex(today.gratitudePromptIndex ?? getDayOfYear() % PROMPTS.length);
         setSavedState('idle');
-    }, [todayKey]);
-
-    function persist(newText: string, newPromptIndex: number) {
-        localStorage.setItem(`gratitude_${todayKey}`, JSON.stringify({ text: newText, promptIndex: newPromptIndex }));
-    }
+    }, [today.gratitudeText, today.gratitudePromptIndex]);
 
     function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
         const val = e.target.value;
         setText(val);
         setSavedState('idle');
-
         if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
         autoSaveTimer.current = setTimeout(() => {
-            persist(val, promptIndex);
+            onUpdate({ gratitudeText: val, gratitudePromptIndex: promptIndex });
             setSavedState('saved');
             setTimeout(() => setSavedState('idle'), 2000);
-            // Award XP for writing gratitude (once per day, deduped)
             if (val.trim().length > 10) {
-                awardXP('gratitude_log', todayKey);
+                awardXP('gratitude_log', getTodayKey());
             }
         }, 1500);
     }
@@ -115,17 +95,13 @@ export default function GratitudeCard({
         let next = Math.floor(Math.random() * PROMPTS.length);
         if (next === promptIndex) next = (next + 1) % PROMPTS.length;
         setPromptIndex(next);
-        persist(text, next);
+        onUpdate({ gratitudePromptIndex: next });
     }
 
     const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
     return (
-        <div
-            ref={ref}
-            className={`card p-5 flex flex-col gap-4 drag-handle-wrapper${pinned ? ' card-pinned' : ''}`}
-        >
-            {/* Header */}
+        <div ref={ref} className={`card p-5 flex flex-col gap-4 drag-handle-wrapper${pinned ? ' card-pinned' : ''}`}>
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <div style={{ background: 'rgba(52,211,153,0.12)', borderRadius: 8, padding: '6px' }}>
@@ -134,15 +110,10 @@ export default function GratitudeCard({
                     <span className="section-title">Gratitude</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {savedState === 'saved' ? (
-                        <span className="badge" style={{ background: 'rgba(52,211,153,0.15)', color: '#34d399' }}>
-                            ✓ Saved
-                        </span>
-                    ) : (
-                        <span className="badge" style={{ background: 'rgba(74,122,153,0.15)', color: '#4a7a99' }}>
-                            {text.trim() ? 'Unsaved' : 'Empty'}
-                        </span>
-                    )}
+                    {savedState === 'saved'
+                        ? <span className="badge" style={{ background: 'rgba(52,211,153,0.15)', color: '#34d399' }}>✓ Saved</span>
+                        : <span className="badge" style={{ background: 'rgba(74,122,153,0.15)', color: '#4a7a99' }}>{text.trim() ? 'Unsaved' : 'Empty'}</span>
+                    }
                     {onToggleCollapse && onTogglePin && (
                         <CardControls collapsed={collapsed} pinned={pinned} onToggleCollapse={onToggleCollapse} onTogglePin={onTogglePin} />
                     )}
@@ -151,58 +122,27 @@ export default function GratitudeCard({
 
             {!isCollapsed && (
                 <>
-                    {/* Prompt box */}
-                    <div style={{
-                        background: '#0c2d4a', borderRadius: 10, padding: '12px 14px',
-                        display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10,
-                        border: '1px solid #1e3a55',
-                    }}>
+                    <div style={{ background: '#0c2d4a', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, border: '1px solid #1e3a55' }}>
                         <p style={{ color: '#e2f4ff', fontSize: 13, fontStyle: 'italic', lineHeight: 1.5, flex: 1, margin: 0 }}>
                             {PROMPTS[promptIndex]}
                         </p>
-                        <button
-                            onClick={shufflePrompt}
-                            title="New prompt"
-                            style={{
-                                background: 'none', border: 'none', cursor: 'pointer',
-                                color: '#4a7a99', padding: '2px', flexShrink: 0,
-                                display: 'flex', alignItems: 'center',
-                                transition: 'color 0.15s',
-                            }}
-                        >
+                        <button onClick={shufflePrompt} title="New prompt"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4a7a99', padding: '2px', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                             <Shuffle size={13} />
                         </button>
                     </div>
 
-                    {/* Textarea */}
                     <div style={{ position: 'relative' }}>
-                        <textarea
-                            value={text}
-                            onChange={handleChange}
-                            placeholder="Write your thoughts…"
-                            rows={4}
-                            style={{
-                                width: '100%', resize: 'none',
-                                background: 'rgba(17,33,45,0.9)', border: '1px solid #1e3a55',
-                                borderRadius: 10, padding: '10px 12px', color: '#e2f4ff',
-                                fontSize: 13, lineHeight: 1.7,
-                                fontFamily: 'Inter, system-ui, sans-serif',
-                                outline: 'none', transition: 'border-color 0.2s',
-                            }}
+                        <textarea value={text} onChange={handleChange} placeholder="Write your thoughts…" rows={4}
+                            style={{ width: '100%', resize: 'none', background: 'rgba(17,33,45,0.9)', border: '1px solid #1e3a55', borderRadius: 10, padding: '10px 12px', color: '#e2f4ff', fontSize: 13, lineHeight: 1.7, fontFamily: 'Inter, system-ui, sans-serif', outline: 'none', transition: 'border-color 0.2s' }}
                             onFocus={e => { e.target.style.borderColor = '#34d399'; }}
                             onBlur={e => { e.target.style.borderColor = '#1e3a55'; }}
                         />
-                        <span style={{
-                            position: 'absolute', bottom: 8, right: 10,
-                            fontSize: 10, color: '#4a7a99', pointerEvents: 'none',
-                        }}>
+                        <span style={{ position: 'absolute', bottom: 8, right: 10, fontSize: 10, color: '#4a7a99', pointerEvents: 'none' }}>
                             {wordCount} words
                         </span>
                     </div>
-
-                    <div style={{ fontSize: 11, color: '#4a7a99' }}>
-                        💡 Auto-saves after 1.5s of inactivity
-                    </div>
+                    <div style={{ fontSize: 11, color: '#4A5C6A' }}>💡 Auto-saves after 1.5s of inactivity</div>
                 </>
             )}
         </div>
