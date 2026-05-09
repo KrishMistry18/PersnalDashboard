@@ -4,6 +4,7 @@ import { useState, useEffect, Ref } from 'react';
 import { Droplets } from 'lucide-react';
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { getTodayKey, getWeekKeys, getWeekLabels } from '@/utils/dateUtils';
+import { useGamification } from '@/contexts/GamificationContext';
 import CardControls from './CardControls';
 
 interface WaterData {
@@ -40,6 +41,7 @@ export default function WaterCard({
     const [glasses, setGlasses] = useState(0);
     const [weekGlasses, setWeekGlasses] = useState<number[]>(Array(7).fill(0));
     const isCollapsed = collapsed && !pinned;
+    const { awardXP } = useGamification();
 
     // Load today + week data from localStorage
     useEffect(() => {
@@ -68,12 +70,15 @@ export default function WaterCard({
         const clamped = Math.max(0, Math.min(20, newVal));
         setGlasses(clamped);
         localStorage.setItem(`water_${todayKey}`, JSON.stringify({ glasses: clamped }));
-        // Update week data for today (last index)
         setWeekGlasses(prev => {
             const next = [...prev];
             next[6] = clamped;
             return next;
         });
+        // Award XP when goal reached (deduped inside awardXP)
+        if (clamped >= GOAL) {
+            awardXP('water_goal', todayKey);
+        }
     }
 
     function increment() { save(glasses + 1); }

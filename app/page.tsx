@@ -80,8 +80,10 @@ export default function DashboardPage() {
 
     const todayKey = getTodayKey();
     const isToday = viewingDate === todayKey;
-    const todayData: DayData = allData[viewingDate] || emptyDay();
-    const weekData: DayData[] = getWeekKeys().map(key => allData[key] || emptyDay());
+    const rawTodayData: DayData = allData[viewingDate] || emptyDay();
+    // Inject _date so calcProductivityScore can read localStorage keys for new modules
+    const todayData: DayData = { ...rawTodayData, _date: viewingDate };
+    const weekData: DayData[] = getWeekKeys().map(key => ({ ...(allData[key] || emptyDay()), _date: key }));
 
     function handleUpdateDay(partial: Partial<DayData>) {
         updateDay(viewingDate, partial);

@@ -3,6 +3,7 @@
 import { useState, useEffect, Ref } from 'react';
 import { Lightbulb, Plus, X, BookMarked, Gamepad2, Music, Palette } from 'lucide-react';
 import { getTodayKey } from '@/utils/dateUtils';
+import { useGamification } from '@/contexts/GamificationContext';
 import CardControls from './CardControls';
 
 interface HobbyEntry {
@@ -52,22 +53,26 @@ export default function HobbiesCard({
     const [selectedCat, setSelectedCat] = useState<Category>('learned');
     const [filter, setFilter] = useState<Category | 'all'>('all');
     const isCollapsed = collapsed && !pinned;
+    const { awardXP } = useGamification();
 
     useEffect(() => { setEntries(loadEntries()); }, []);
 
     function addEntry() {
         const text = inputText.trim();
         if (!text) return;
+        const todayKey = getTodayKey();
         const newEntry: HobbyEntry = {
             id: Date.now().toString(),
             text,
             category: selectedCat,
-            date: getTodayKey(),
+            date: todayKey,
         };
         const updated = [newEntry, ...entries];
         setEntries(updated);
         saveEntries(updated);
         setInputText('');
+        // Award XP for logging a hobby/learning (once per day, deduped)
+        awardXP('hobby_log', todayKey);
     }
 
     function removeEntry(id: string) {

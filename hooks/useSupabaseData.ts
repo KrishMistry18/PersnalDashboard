@@ -21,7 +21,16 @@ export function useSupabaseData() {
                 .select('date, data')
                 .eq('user_id', user.id);
 
-            if (error) throw error;
+            // If table doesn't exist yet (schema not run), just use empty state
+            if (error) {
+                if (error.code === '42P01' || error.message?.includes('does not exist')) {
+                    console.warn('day_data table not found — run supabase-schema.sql in your Supabase SQL Editor');
+                } else {
+                    console.warn('Supabase load warning:', error.message);
+                }
+                setLoaded(true);
+                return;
+            }
 
             const map: AllData = {};
             (data || []).forEach(row => {
@@ -29,7 +38,8 @@ export function useSupabaseData() {
             });
             setAllDataState(map);
         } catch (err) {
-            console.error('Failed to load data:', err);
+            // Network error or misconfiguration — fail silently, use empty state
+            console.warn('Could not load data from Supabase:', err);
         } finally {
             setLoaded(true);
         }
@@ -55,8 +65,8 @@ export function useSupabaseData() {
                             data: next[date] as unknown as Record<string, unknown>,
                             updated_at: new Date().toISOString(),
                         }, { onConflict: 'user_id,date' });
-                    } catch (err) {
-                        console.error('Failed to sync day data:', err);
+                    } catch {
+                        // Silently ignore sync errors (table may not exist yet)
                     }
                 });
             }

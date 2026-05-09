@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Ref } from 'react';
 import { Heart, Shuffle } from 'lucide-react';
 import { getTodayKey } from '@/utils/dateUtils';
+import { useGamification } from '@/contexts/GamificationContext';
 import CardControls from './CardControls';
 
 interface GratitudeData {
@@ -69,6 +70,7 @@ export default function GratitudeCard({
     const [savedState, setSavedState] = useState<'idle' | 'saved'>('idle');
     const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
     const isCollapsed = collapsed && !pinned;
+    const { awardXP } = useGamification();
 
     // Load today's data on mount / date change
     useEffect(() => {
@@ -102,6 +104,10 @@ export default function GratitudeCard({
             persist(val, promptIndex);
             setSavedState('saved');
             setTimeout(() => setSavedState('idle'), 2000);
+            // Award XP for writing gratitude (once per day, deduped)
+            if (val.trim().length > 10) {
+                awardXP('gratitude_log', todayKey);
+            }
         }, 1500);
     }
 

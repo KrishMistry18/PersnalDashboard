@@ -2,6 +2,8 @@
 
 import { useState, useEffect, Ref } from 'react';
 import { BookOpen, Trash2, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { useGamification } from '@/contexts/GamificationContext';
+import { getTodayKey } from '@/utils/dateUtils';
 import CardControls from './CardControls';
 
 type Book = {
@@ -48,6 +50,7 @@ export default function ReadingCard({
     const [showFinished, setShowFinished] = useState(false);
     const [pageInputs, setPageInputs] = useState<Record<string, string>>({});
     const isCollapsed = collapsed && !pinned;
+    const { awardXP } = useGamification();
 
     useEffect(() => {
         setBooks(loadBooks());
@@ -94,6 +97,8 @@ export default function ReadingCard({
             return { ...b, currentPage: clamped, finished: clamped >= b.totalPages };
         }));
         setPageInputs(prev => ({ ...prev, [id]: '' }));
+        // Award XP for updating reading progress (once per day)
+        awardXP('reading_update', getTodayKey());
     }
 
     const activeBooks = books.filter(b => !b.finished);

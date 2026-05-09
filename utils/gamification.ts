@@ -1,6 +1,6 @@
 ﻿import { DEFAULT_HABITS } from './types';
 
-export type XPAction = 'sleep_log' | 'habit_complete' | 'gym_done' | 'study_hour' | 'mood_log' | 'combo_bonus' | 'challenge_complete';
+export type XPAction = 'sleep_log' | 'habit_complete' | 'gym_done' | 'study_hour' | 'mood_log' | 'combo_bonus' | 'challenge_complete' | 'water_goal' | 'gratitude_log' | 'hobby_log' | 'reading_update';
 
 export interface XPEvent {
     action: XPAction;
@@ -35,8 +35,12 @@ export const XP_VALUES: Record<XPAction, number> = {
     gym_done: 25,
     study_hour: 20,
     mood_log: 5,
-    combo_bonus: 0, // dynamic
-    challenge_complete: 0, // dynamic
+    combo_bonus: 0,
+    challenge_complete: 0,
+    water_goal: 15,       // hit 8 glasses
+    gratitude_log: 10,    // wrote gratitude entry
+    hobby_log: 10,        // logged a hobby/learning
+    reading_update: 8,    // updated reading progress
 };
 
 export const DEFAULT_GAMIFICATION_STATE: GamificationState = {
