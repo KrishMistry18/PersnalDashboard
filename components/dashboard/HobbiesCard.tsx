@@ -1,17 +1,15 @@
 'use client';
 
 import { useState, useEffect, Ref } from 'react';
-import { Lightbulb, Plus, Trash2, BookMarked, Gamepad2 } from 'lucide-react';
+import { Lightbulb, Plus, X, BookMarked, Gamepad2, Music, Palette } from 'lucide-react';
 import { getTodayKey } from '@/utils/dateUtils';
 import CardControls from './CardControls';
 
-interface Entry {
+interface HobbyEntry {
     id: string;
+    text: string;
+    category: 'learned' | 'hobby' | 'idea' | 'other';
     date: string;
-    type: 'hobby' | 'learning';
-    title: string;
-    description: string;
-    tags: string[];
 }
 
 interface Props {
@@ -22,55 +20,64 @@ interface Props {
     ref?: Ref<HTMLDivElement>;
 }
 
-const STORAGE_KEY = 'hobbies_learnings';
+const CATEGORIES = [
+    { key: 'learned', label: 'Learned', icon: BookMarked, color: '#06b6d4' },
+    { key: 'hobby',   label: 'Hobby',   icon: Gamepad2,   color: '#a78bfa' },
+    { key: 'idea',    label: 'Idea',    icon: Lightbulb,  color: '#f59e0b' },
+    { key: 'other',   label: 'Other',   icon: Palette,    color: '#34d399' },
+] as const;
 
-function load(): Entry[] {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+type Category = typeof CATEGORIES[number]['key'];
+
+const STORAGE_KEY = 'hobbies_entries';
+
+function loadEntries(): HobbyEntry[] {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
 }
-function save(entries: Entry[]) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+
+function saveEntries(entries: HobbyEntry[]) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch { /* ignore */ }
 }
 
 export default function HobbiesCard({
     collapsed = false, pinned = false,
-    onToggleCollapse, onTogglePin, ref,
+    onToggleCollapse, onTogglePin,
+    ref,
 }: Props) {
-    const [entries, setEntries] = useState<Entry[]>([]);
-    const [showForm, setShowForm] = useState(false);
-    const [type, setType] = useState<'hobby' | 'learning'>('learning');
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [tagInput, setTagInput] = useState('');
-    const [filter, setFilter] = useState<'all' | 'hobby' | 'learning'>('all');
+    const [entries, setEntries] = useState<HobbyEntry[]>([]);
+    const [inputText, setInputText] = useState('');
+    const [selectedCat, setSelectedCat] = useState<Category>('learned');
+    const [filter, setFilter] = useState<Category | 'all'>('all');
     const isCollapsed = collapsed && !pinned;
 
-    useEffect(() => { setEntries(load()); }, []);
+    useEffect(() => { setEntries(loadEntries()); }, []);
 
     function addEntry() {
-        if (!title.trim()) return;
-        const tags = tagInput.split(',').map(t => t.trim()).filter(Boolean);
-        const entry: Entry = {
+        const text = inputText.trim();
+        if (!text) return;
+        const newEntry: HobbyEntry = {
             id: Date.now().toString(),
+            text,
+            category: selectedCat,
             date: getTodayKey(),
-            type, title: title.trim(),
-            description: description.trim(),
-            tags,
         };
-        const updated = [entry, ...entries];
+        const updated = [newEntry, ...entries];
         setEntries(updated);
-        save(updated);
-        setTitle(''); setDescription(''); setTagInput('');
-        setShowForm(false);
+        saveEntries(updated);
+        setInputText('');
     }
 
     function removeEntry(id: string) {
         const updated = entries.filter(e => e.id !== id);
         setEntries(updated);
-        save(updated);
+        saveEntries(updated);
     }
 
-    const filtered = filter === 'all' ? entries : entries.filter(e => e.type === filter);
-    const recentCount = entries.filter(e => e.date === getTodayKey()).length;
+    const filtered = filter === 'all' ? entries : entries.filter(e => e.category === filter);
+    const todayCount = entries.filter(e => e.date === getTodayKey()).length;
 
     return (
         <div
@@ -80,21 +87,15 @@ export default function HobbiesCard({
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <div style={{ background: 'rgba(167,139,250,0.12)', borderRadius: 8, padding: '6px' }}>
-                        <Lightbulb size={15} style={{ color: '#a78bfa' }} />
+                    <div style={{ background: 'rgba(245,158,11,0.15)', borderRadius: 8, padding: '6px' }}>
+                        <Lightbulb size={15} style={{ color: '#f59e0b' }} />
                     </div>
-                    <span className="section-title" style={{ color: '#a78bfa' }}>Hobbies & Learnings</span>
+                    <span className="section-title">Hobbies & Learnings</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="badge" style={{ background: 'rgba(167,139,250,0.12)', color: '#a78bfa', border: '1px solid rgba(167,139,250,0.2)' }}>
-                        {recentCount > 0 ? `${recentCount} today` : `${entries.length} total`}
+                    <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b' }}>
+                        {todayCount} today
                     </span>
-                    <button
-                        onClick={() => setShowForm(v => !v)}
-                        style={{ background: showForm ? 'rgba(167,139,250,0.15)' : 'rgba(30,58,85,0.4)', border: '1px solid rgba(167,139,250,0.25)', borderRadius: 7, padding: '4px 8px', cursor: 'pointer', color: '#a78bfa', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11 }}
-                    >
-                        <Plus size={12} /> Add
-                    </button>
                     {onToggleCollapse && onTogglePin && (
                         <CardControls collapsed={collapsed} pinned={pinned} onToggleCollapse={onToggleCollapse} onTogglePin={onTogglePin} />
                     )}
@@ -103,98 +104,105 @@ export default function HobbiesCard({
 
             {!isCollapsed && (
                 <>
-                    {/* Add form */}
-                    {showForm && (
-                        <div style={{ background: 'rgba(6,13,24,0.6)', border: '1px solid rgba(30,58,85,0.6)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            {/* Type toggle */}
-                            <div style={{ display: 'flex', gap: 6 }}>
-                                {(['learning', 'hobby'] as const).map(t => (
-                                    <button key={t} onClick={() => setType(t)}
-                                        style={{
-                                            flex: 1, padding: '6px 0', borderRadius: 7, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                                            background: type === t ? (t === 'learning' ? 'rgba(6,182,212,0.15)' : 'rgba(167,139,250,0.15)') : 'rgba(30,58,85,0.3)',
-                                            color: type === t ? (t === 'learning' ? '#06b6d4' : '#a78bfa') : '#4a7a99',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-                                        }}>
-                                        {t === 'learning' ? <BookMarked size={11} /> : <Gamepad2 size={11} />}
-                                        {t === 'learning' ? 'New Learning' : 'Hobby'}
-                                    </button>
-                                ))}
-                            </div>
-                            <input className="input-field" placeholder={type === 'learning' ? 'What did you learn?' : 'What hobby did you do?'} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addEntry()} />
-                            <input className="input-field" placeholder="Brief description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
-                            <input className="input-field" placeholder="Tags: react, guitar, cooking (comma separated)" value={tagInput} onChange={e => setTagInput(e.target.value)} />
-                            <div style={{ display: 'flex', gap: 8 }}>
-                                <button onClick={addEntry} disabled={!title.trim()}
-                                    style={{ flex: 1, background: 'linear-gradient(135deg, rgba(167,139,250,0.3), rgba(99,102,241,0.3))', border: '1px solid rgba(167,139,250,0.4)', borderRadius: 8, padding: '8px', cursor: title.trim() ? 'pointer' : 'not-allowed', color: '#a78bfa', fontSize: 13, fontWeight: 600, opacity: title.trim() ? 1 : 0.5 }}>
-                                    Save Entry
+                    {/* Category selector */}
+                    <div style={{ display: 'flex', gap: 6 }}>
+                        {CATEGORIES.map(cat => {
+                            const Icon = cat.icon;
+                            const active = selectedCat === cat.key;
+                            return (
+                                <button key={cat.key} onClick={() => setSelectedCat(cat.key)}
+                                    style={{
+                                        flex: 1, padding: '6px 4px', borderRadius: 8, border: `1px solid ${active ? cat.color + '50' : 'rgba(30,58,85,0.6)'}`,
+                                        background: active ? cat.color + '15' : 'rgba(6,13,24,0.5)',
+                                        cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, transition: 'all 0.15s',
+                                    }}>
+                                    <Icon size={13} style={{ color: active ? cat.color : '#4a7a99' }} />
+                                    <span style={{ fontSize: 9, color: active ? cat.color : '#4a7a99', fontWeight: 600, letterSpacing: '0.04em' }}>{cat.label}</span>
                                 </button>
-                                <button onClick={() => setShowForm(false)}
-                                    style={{ background: 'rgba(30,58,85,0.4)', border: '1px solid #1e3a55', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', color: '#4a7a99', fontSize: 13 }}>
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    )}
+                            );
+                        })}
+                    </div>
+
+                    {/* Input */}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        <input
+                            className="input-field"
+                            placeholder={selectedCat === 'learned' ? 'What did you learn today?' : selectedCat === 'hobby' ? 'What hobby did you work on?' : selectedCat === 'idea' ? 'Capture an idea...' : 'Add an entry...'}
+                            value={inputText}
+                            onChange={e => setInputText(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && addEntry()}
+                        />
+                        <button onClick={addEntry}
+                            style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 8, padding: '0 12px', cursor: 'pointer', color: '#f59e0b', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                            <Plus size={16} />
+                        </button>
+                    </div>
 
                     {/* Filter tabs */}
                     {entries.length > 0 && (
-                        <div style={{ display: 'flex', gap: 6 }}>
-                            {(['all', 'learning', 'hobby'] as const).map(f => (
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {(['all', ...CATEGORIES.map(c => c.key)] as const).map(f => (
                                 <button key={f} onClick={() => setFilter(f)}
-                                    style={{ padding: '3px 10px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 600, background: filter === f ? 'rgba(167,139,250,0.15)' : 'transparent', color: filter === f ? '#a78bfa' : '#4a7a99' }}>
-                                    {f === 'all' ? 'All' : f === 'learning' ? '📚 Learnings' : '🎮 Hobbies'}
+                                    style={{
+                                        padding: '3px 10px', borderRadius: 999, fontSize: 11, cursor: 'pointer', border: 'none',
+                                        background: filter === f ? 'rgba(245,158,11,0.15)' : 'rgba(30,58,85,0.3)',
+                                        color: filter === f ? '#f59e0b' : '#4a7a99', fontWeight: filter === f ? 600 : 400,
+                                        transition: 'all 0.15s',
+                                    }}>
+                                    {f === 'all' ? 'All' : CATEGORIES.find(c => c.key === f)?.label}
                                 </button>
                             ))}
                         </div>
                     )}
 
                     {/* Entries list */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, overflowY: 'auto', maxHeight: 220 }}>
                         {filtered.length === 0 ? (
-                            <div style={{ textAlign: 'center', color: '#4a7a99', fontSize: 13, padding: '20px 0', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                                <Lightbulb size={28} style={{ color: '#1e3a55' }} />
-                                <p>Track hobbies and things you learn each day.</p>
-                                <button onClick={() => setShowForm(true)}
-                                    style={{ background: 'rgba(167,139,250,0.1)', border: '1px solid rgba(167,139,250,0.25)', borderRadius: 8, padding: '6px 14px', cursor: 'pointer', color: '#a78bfa', fontSize: 12 }}>
-                                    Add your first entry
-                                </button>
+                            <div style={{ textAlign: 'center', color: '#4a7a99', fontSize: 13, padding: '20px 0', fontStyle: 'italic' }}>
+                                {entries.length === 0 ? 'Start logging what you learn and enjoy!' : 'No entries in this category.'}
                             </div>
                         ) : (
-                            filtered.slice(0, 5).map(entry => (
-                                <div key={entry.id} style={{ background: 'rgba(6,13,24,0.5)', border: `1px solid ${entry.type === 'learning' ? 'rgba(6,182,212,0.15)' : 'rgba(167,139,250,0.15)'}`, borderRadius: 10, padding: '10px 12px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                            filtered.map(entry => {
+                                const cat = CATEGORIES.find(c => c.key === entry.category)!;
+                                const Icon = cat.icon;
+                                const isToday = entry.date === getTodayKey();
+                                return (
+                                    <div key={entry.id} style={{
+                                        display: 'flex', alignItems: 'flex-start', gap: 10,
+                                        background: 'rgba(6,13,24,0.5)', border: `1px solid ${isToday ? cat.color + '25' : 'rgba(30,58,85,0.4)'}`,
+                                        borderRadius: 10, padding: '9px 12px',
+                                    }}>
+                                        <Icon size={13} style={{ color: cat.color, flexShrink: 0, marginTop: 2 }} />
                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                                                <span style={{ fontSize: 10, color: entry.type === 'learning' ? '#06b6d4' : '#a78bfa', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                                                    {entry.type === 'learning' ? '📚' : '🎮'} {entry.type}
-                                                </span>
-                                                <span style={{ fontSize: 10, color: '#4a7a99' }}>{entry.date}</span>
-                                            </div>
-                                            <p style={{ color: '#e2f4ff', fontSize: 13, fontWeight: 500, marginBottom: entry.description ? 3 : 0 }}>{entry.title}</p>
-                                            {entry.description && <p style={{ color: '#4a7a99', fontSize: 12, lineHeight: 1.4 }}>{entry.description}</p>}
-                                            {entry.tags.length > 0 && (
-                                                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                                                    {entry.tags.map(tag => (
-                                                        <span key={tag} style={{ background: 'rgba(30,58,85,0.6)', color: '#4a7a99', borderRadius: 4, padding: '1px 6px', fontSize: 10 }}>
-                                                            {tag}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
+                                            <p style={{ color: '#e2f4ff', fontSize: 13, lineHeight: 1.4, margin: 0 }}>{entry.text}</p>
+                                            <p style={{ color: '#4a7a99', fontSize: 10, marginTop: 3 }}>
+                                                {isToday ? 'Today' : entry.date} · {cat.label}
+                                            </p>
                                         </div>
                                         <button onClick={() => removeEntry(entry.id)}
-                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4a7a99', padding: 2, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-                                            <Trash2 size={12} />
+                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4a7a99', padding: 0, flexShrink: 0, display: 'flex', alignItems: 'center', opacity: 0.6 }}>
+                                            <X size={12} />
                                         </button>
                                     </div>
-                                </div>
-                            ))
-                        )}
-                        {filtered.length > 5 && (
-                            <p style={{ fontSize: 11, color: '#4a7a99', textAlign: 'center' }}>+{filtered.length - 5} more entries</p>
+                                );
+                            })
                         )}
                     </div>
+
+                    {/* Stats footer */}
+                    {entries.length > 0 && (
+                        <div style={{ display: 'flex', gap: 12, paddingTop: 8, borderTop: '1px solid rgba(30,58,85,0.4)', flexWrap: 'wrap' }}>
+                            {CATEGORIES.map(cat => {
+                                const count = entries.filter(e => e.category === cat.key).length;
+                                if (count === 0) return null;
+                                return (
+                                    <span key={cat.key} style={{ fontSize: 11, color: cat.color, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                        <cat.icon size={10} /> {count} {cat.label}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    )}
                 </>
             )}
         </div>

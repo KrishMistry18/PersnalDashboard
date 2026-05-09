@@ -2,17 +2,21 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
-import { createClient } from '@/utils/supabase/client';
+import { supabase } from '@/utils/supabase';
 
 interface AuthCtx {
     user: User | null;
     session: Session | null;
     loading: boolean;
+    signUp: (email: string, password: string, name: string) => Promise<{ error: string | null }>;
+    signIn: (email: string, password: string) => Promise<{ error: string | null }>;
     signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthCtx>({
     user: null, session: null, loading: true,
+    signUp: async () => ({ error: null }),
+    signIn: async () => ({ error: null }),
     signOut: async () => {},
 });
 
@@ -22,7 +26,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
-    const supabase = createClient();
 
     useEffect(() => {
         // Get initial session
@@ -42,12 +45,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => subscription.unsubscribe();
     }, []);
 
+    async function signUp(email: string, password: string, name: string) {
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: { data: { name } },
+        });
+        if (error) return { error: error.message };
+
+        // Create profile row
+        if (data.user) {
+            await supabase.from('profiles').upsert({
+                id: data.user.id,
+                name,
+                accent_color: '#06b6d4',
+            });
+        }
+        return { error: null };
+    }
+
+    async function signIn(email: string, password: string) {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) return { error: error.message };
+        return { error: null };
+    }
+
     async function signOut() {
         await supabase.auth.signOut();
     }
 
     return (
-        <AuthContext.Provider value={{ user, session, loading, signOut }}>
+        <AuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut }}>
             {children}
         </AuthContext.Provider>
     );

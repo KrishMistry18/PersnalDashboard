@@ -22,8 +22,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const [toasts, setToasts] = useState<ToastItem[]>([]);
 
     const showToast = useCallback((t: Omit<ToastItem, 'id'>) => {
-        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        setToasts(prev => [...prev, { ...t, id }]);
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        setToasts(prev => {
+            // Prevent duplicate messages within 500ms
+            if (prev.some(x => x.message === t.message)) return prev;
+            return [...prev, { ...t, id }];
+        });
         setTimeout(() => setToasts(prev => prev.filter(x => x.id !== id)), 3500);
     }, []);
 
