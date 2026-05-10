@@ -16,6 +16,7 @@ import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useCardUIState } from '@/hooks/useCardUIState';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useSupabaseData } from '@/hooks/useSupabaseData';
+import { useUserStore } from '@/hooks/useUserStore';
 import { useAccentColor } from '@/hooks/useAccentColor';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamification } from '@/contexts/GamificationContext';
@@ -67,6 +68,10 @@ export default function DashboardPage() {
     const { getState, toggleCollapse, togglePin } = useCardUIState();
     const { badgesOpen, setBadgesOpen, setAllData: setGamAllData } = useGamification();
     useAccentColor();
+
+    // Books from Supabase user_store (for analytics)
+    type BookType = { id: string; title: string; currentPage: number; totalPages: number; finished: boolean };
+    const [books] = useUserStore<BookType[]>('reading_books', []);
 
     // Keep gamification context in sync with Supabase data
     useEffect(() => {
@@ -274,7 +279,7 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {showAnalytics && <AnalyticsPage allData={allData} onClose={() => setShowAnalytics(false)} />}
+            {showAnalytics && <AnalyticsPage allData={allData} books={books} onClose={() => setShowAnalytics(false)} />}
             {showPalette && (
                 <CommandPalette
                     onClose={() => setShowPalette(false)}

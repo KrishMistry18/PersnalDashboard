@@ -9,8 +9,11 @@ import { format, subDays } from 'date-fns';
 import { X, FileDown, Trophy, Moon, BookOpen, Flame, Zap } from 'lucide-react';
 import { DayData, calcProductivityScore, MOODS, DEFAULT_HABITS } from '@/utils/types';
 
+type BookType = { id: string; title: string; currentPage: number; totalPages: number; finished: boolean };
+
 interface Props {
     allData: Record<string, DayData>;
+    books?: BookType[];
     onClose: () => void;
 }
 
@@ -332,22 +335,22 @@ function HabitHeatmap({ allData }: { allData: Record<string, DayData> }) {
 }
 
 // ─── New Modules Analytics ───────────────────────────────────────────────────
-function NewModulesAnalytics() {
-    // Build last-14-days data for water and screen time from their own localStorage keys
+function NewModulesAnalytics({ allData, books }: { allData: Record<string, DayData>; books: BookType[] }) {
+    // Build last-14-days data from allData (Supabase) — not localStorage
     const last14Days = Array.from({ length: 14 }, (_, i) => {
         const d = subDays(new Date(), 13 - i);
         const key = format(d, 'yyyy-MM-dd');
         const label = format(d, 'MMM d');
+        const day = allData[key] || {} as DayData;
 
-        const water = safeGet<{ glasses: number }>(`water_${key}`, { glasses: 0 }).glasses;
-        const screen = safeGet<{ hours: number }>(`screentime_${key}`, { hours: 0 }).hours;
-        const gratitude = safeGet<{ text: string; promptIndex: number }>(`gratitude_${key}`, { text: '', promptIndex: 0 });
+        const water = day.waterGlasses || 0;
+        const screen = day.screenTimeHours || 0;
+        const hasGratitude = (day.gratitudeText || '').trim().length > 0;
 
-        return { day: label, water, screen, hasGratitude: gratitude.text.trim().length > 0 };
+        return { day: label, water, screen, hasGratitude };
     });
 
-    // Reading stats
-    const books = safeGet<{ id: string; title: string; currentPage: number; totalPages: number; finished: boolean }[]>('reading_books', []);
+    // Reading stats — from books prop (Supabase user_store)
     const totalPagesRead = books.reduce((s, b) => s + b.currentPage, 0);
     const finishedBooks = books.filter(b => b.finished).length;
     const activeBooks = books.filter(b => !b.finished).length;
@@ -563,7 +566,7 @@ function ForecastLegend({ projected, field }: { projected: number; field: string
 }
 
 // ─── Main AnalyticsPage ───────────────────────────────────────────────────────
-export default function AnalyticsPage({ allData, onClose }: Props) {
+export default function AnalyticsPage({ allData, books = [], onClose }: Props) {
     const [exporting, setExporting] = useState(false);
 
     const last14 = Array.from({ length: 14 }, (_, i) => {
@@ -750,7 +753,7 @@ export default function AnalyticsPage({ allData, onClose }: Props) {
                     <SleepMoodCorrelation allData={allData} />
                     <PersonalRecords allData={allData} />
                     <HabitHeatmap allData={allData} />
-                    <NewModulesAnalytics />
+                    <NewModulesAnalytics allData={allData} books={books} />
 
                 </div>
             </div>
