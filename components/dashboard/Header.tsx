@@ -60,11 +60,11 @@ export default function Header({ today, userName, onOpenPalette, onOpenShortcuts
     return (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-8 py-4 md:sticky md:top-0 z-20"
             style={{
-                borderBottom: '1px solid rgba(30,58,85,0.6)',
-                background: 'rgba(6,13,24,0.92)',
-                backdropFilter: 'blur(24px)',
-                WebkitBackdropFilter: 'blur(24px)',
-                boxShadow: '0 1px 0 rgba(6,182,212,0.06)',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgba(15,31,53,0.4)',
+                backdropFilter: 'blur(24px) saturate(150%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(150%)',
+                boxShadow: '0 4px 30px rgba(0,0,0,0.3)',
             }}>
 
             {/* Left: Avatar + Greeting */}

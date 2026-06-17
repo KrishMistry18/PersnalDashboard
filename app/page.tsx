@@ -212,8 +212,8 @@ export default function DashboardPage() {
             />
 
             {/* Date navigation bar */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 sm:px-8 py-3 relative z-10"
-                style={{ borderBottom: '1px solid rgba(30,58,85,0.4)', background: 'rgba(6,13,24,0.6)' }}>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 sm:px-8 py-4 relative z-10"
+                style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(15,31,53,0.4)', backdropFilter: 'blur(24px) saturate(150%)', WebkitBackdropFilter: 'blur(24px) saturate(150%)' }}>
                 <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0" style={{ scrollbarWidth: 'none' }}>
                     <button onClick={prevDay} style={{ background: 'rgba(30,58,85,0.3)', border: '1px solid rgba(30,58,85,0.6)', borderRadius: 8, padding: '5px 8px', cursor: 'pointer', color: '#8ab4cc', display: 'flex', alignItems: 'center' }}>
                         <ChevronLeft size={15} />
@@ -251,11 +251,11 @@ export default function DashboardPage() {
             </div>
 
             {/* Main grid */}
-            <div className="p-3 sm:p-4 md:p-6 max-w-[1400px] mx-auto">
+            <div className="p-4 sm:p-5 md:p-8 max-w-[1400px] mx-auto">
                 <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
                     <SortableContext items={mergedOrder} strategy={rectSortingStrategy}>
                         <motion.div
-                            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4"
+                            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6"
                             initial={{ opacity: 0, y: 12 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.35, ease: 'easeOut' }}
@@ -273,7 +273,7 @@ export default function DashboardPage() {
                 </DndContext>
 
                 {/* Fixed bottom row: Weekly Challenges + Hobbies */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 mt-3 md:mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mt-4 md:mt-6">
                     {renderCard('challenges')}
                     {renderCard('hobbies')}
                 </div>
