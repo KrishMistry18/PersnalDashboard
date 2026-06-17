@@ -5,7 +5,7 @@ A personal productivity dashboard to track sleep, study, coding, gym, habits, mo
 **Live Demo:** https://persnal-dashboard.vercel.app/
 ---
 
-## ✨ Features
+## ✨ Features:
 
 | Category | Cards |
 |---|---|
